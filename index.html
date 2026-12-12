@@ -366,7 +366,7 @@ input[type=file]{display:none}
    ========================================================= */
 // The sheet's web app link (Apps Script → Deploy → Manage deployments). If it can't be reached, the app asks for it once.
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwMiggGFLfCBKVjLHZVzkJ8Ur_og5iUbzBEj6nOMbbExNSkFbuR2x-bFPUTATSjt6ddGQ/exec';
-const APP_VERSION = '1.4';
+const APP_VERSION = '1.5';
 const USERS = ['Pavlo', 'Oksana'];           // must match APP_USERS in the sheet script
 const MAX_SRC = 2800;                        // longest side of a stored photo (px)
 const MAX_OUT = 2200;                        // longest side of a finished page (px), about 200 dpi on Letter
@@ -414,6 +414,7 @@ const STR = {en:{
   replaceTitle:'Change the receipt', scanAgain:'Scan again',
   errFix:{too_late:'Too late to change it here. Fix it in the sheet.', not_yours:'Only the person who entered it can change it.', bad_amount:'The amount is missing.', no_category:'The category is missing.', no_receipt:'The receipt is missing.', file_missing:'The receipt is gone. Scan it again.', server:'The sheet had a problem saving this.', gone:'Already added or removed.', missing:'Fill in the date, amount and category.'},
   me:'This phone', shortcutKey:'Share shortcut key', copy:'Copy', copied:'Copied', refresh:'Refresh', switchUser:'Switch person', version:'Version',
+  apLater:'fills in after 2 AM',
   alertsTitle:'Get an alert for new bills', alertsBtn:'Turn on alerts',
   alertsNote:'Your phone tells you when a bill is waiting here. Nothing between 9 PM and 7 AM.',
   alertsHome:'Open Expenses from its icon on your Home Screen, then turn on alerts here.',
@@ -1315,7 +1316,7 @@ function openApprove(it){
   e.receipt={kind:'sheet',name:it.vendor,from:[it.by,String(it.email||'').split(' — ')[0]].filter(Boolean).join(' · '),has:true,pdf:null};
   e.read={state:'approve'};
   const dup=String(it.notes||'').split('\n').find(l=>l.indexOf('⚠')===0);
-  e.warn=dup||(/^✋/.test(it.status)?it.status.replace(/^✋\s*/,''):/^❓/.test(it.status)?t('notBill'):'');
+  e.warn=dup||(/^✋/.test(it.status)?it.status.replace(/^✋\s*/,''):/^⏳.*\bAM\b/.test(it.status)?it.status.replace(/^⏳\s*/,''):/^❓/.test(it.status)?t('notBill'):'');
   openEntry();
 }
 async function approveBill(e,amt){
@@ -1344,7 +1345,7 @@ function renderApprove(){
     b.innerHTML='<div class="ic"></div><div class="tx"><div class="nm"></div><div class="meta"></div></div><div class="val"></div>';
     b.querySelector('.ic').textContent=/^⏳/.test(it.status)?'⏳':/^✋/.test(it.status)?'✋':/^⚠/.test(it.status)?'⚠️':/^❓/.test(it.status)?'❓':'✉️';
     b.querySelector('.nm').textContent=it.vendor||String(it.email||'').split(' — ')[0]||'—';
-    b.querySelector('.meta').textContent=[fmtDay(it.d),it.cat,it.by].filter(Boolean).join(' · ');
+    b.querySelector('.meta').textContent=/^⏳.*\bAM\b/.test(it.status)?[fmtDay(it.d),t('apLater'),it.by].filter(Boolean).join(' · '):[fmtDay(it.d),it.cat,it.by].filter(Boolean).join(' · ');
     b.querySelector('.val').textContent=fmt$(it.amount);
     b.onclick=()=>openApprove(it);l.appendChild(b);
   });
@@ -1400,6 +1401,14 @@ async function renderAlertCard(){
   $('btnAlerts').style.display=PUSH_ST==='off'?'':'none';
 }
 $('btnAlerts').onclick=()=>alertsOn();
+
+/* Tap the amount → the whole number is selected, so typing replaces it. A second tap places the cursor. */
+(()=>{const el=$('fAmount');let fresh=false;
+  const sel=()=>{if(document.activeElement!==el)return;try{el.setSelectionRange(0,el.value.length);}catch(e){el.select();}};
+  el.addEventListener('focus',()=>{fresh=true;sel();setTimeout(sel,0);setTimeout(sel,60);setTimeout(()=>{fresh=false;},400);});
+  el.addEventListener('mouseup',e=>{if(fresh)e.preventDefault();});
+  el.addEventListener('touchend',()=>{if(fresh)setTimeout(sel,0);});
+})();
 /** Keeps the sheet's copy fresh (once a week) and the service worker's sheet address current. */
 async function alertsKeepFresh(){
   saveCfg();
