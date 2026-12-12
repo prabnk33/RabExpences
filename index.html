@@ -53,6 +53,9 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .small{font-size:14px}
 .center{text-align:center}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+#alertCard{display:flex;flex-direction:column;gap:10px;margin:0 0 12px;background:var(--accent-soft);border-color:#d9e1b5}
+#alertCard .t{font-weight:700;font-size:17px}
+#alertCard .small{line-height:1.35}
 h3.sec{font-size:14px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:22px 2px 8px;font-weight:700}
 /* tabs */
 #tabs{position:fixed;left:0;right:0;bottom:0;display:none;background:var(--card);border-top:1px solid var(--line);padding:6px 8px calc(6px + var(--safe-b));z-index:30}
@@ -241,6 +244,11 @@ input[type=file]{display:none}
 <section id="approve" class="screen tabbed">
   <div class="top"><h1 data-t="apTitle"></h1></div>
   <div class="body">
+    <div id="alertCard" class="card" style="display:none">
+      <div class="t">🔔 <span data-t="alertsTitle"></span></div>
+      <div class="small muted" id="alertMsg"></div>
+      <button class="btn primary" id="btnAlerts" data-t="alertsBtn"></button>
+    </div>
     <p class="small muted" style="margin:0 2px 10px" data-t="apNote"></p>
     <div class="list" id="apList"></div>
   </div>
@@ -358,7 +366,7 @@ input[type=file]{display:none}
    ========================================================= */
 // The sheet's web app link (Apps Script → Deploy → Manage deployments). If it can't be reached, the app asks for it once.
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwMiggGFLfCBKVjLHZVzkJ8Ur_og5iUbzBEj6nOMbbExNSkFbuR2x-bFPUTATSjt6ddGQ/exec';
-const APP_VERSION = '1.3';
+const APP_VERSION = '1.4';
 const USERS = ['Pavlo', 'Oksana'];           // must match APP_USERS in the sheet script
 const MAX_SRC = 2800;                        // longest side of a stored photo (px)
 const MAX_OUT = 2200;                        // longest side of a finished page (px), about 200 dpi on Letter
@@ -406,6 +414,12 @@ const STR = {en:{
   replaceTitle:'Change the receipt', scanAgain:'Scan again',
   errFix:{too_late:'Too late to change it here. Fix it in the sheet.', not_yours:'Only the person who entered it can change it.', bad_amount:'The amount is missing.', no_category:'The category is missing.', no_receipt:'The receipt is missing.', file_missing:'The receipt is gone. Scan it again.', server:'The sheet had a problem saving this.', gone:'Already added or removed.', missing:'Fill in the date, amount and category.'},
   me:'This phone', shortcutKey:'Share shortcut key', copy:'Copy', copied:'Copied', refresh:'Refresh', switchUser:'Switch person', version:'Version',
+  alertsTitle:'Get an alert for new bills', alertsBtn:'Turn on alerts',
+  alertsNote:'Your phone tells you when a bill is waiting here. Nothing between 9 PM and 7 AM.',
+  alertsHome:'Open Expenses from its icon on your Home Screen, then turn on alerts here.',
+  alertsBlocked:'Alerts are blocked. Turn them on in iPhone Settings → Notifications → Expenses.',
+  alertsOnOk:'🔔 Alerts are on', alertsOffOk:'Alerts are off', alertsFail:"Couldn't turn on alerts. Try again.",
+  alertsMenuOn:'🔔 Turn on alerts', alertsMenuOff:'🔕 Turn off alerts',
   refreshed:'Up to date', noInternet:'No internet connection.', serverError:"Couldn't reach the sheet. Try again.", loading:'Loading…',
   today:'Today', delete:'Delete', deleteTitle:'Delete this entry?', deleteLocalNote:'It was never sent, so nothing changes in the sheet.', deletedOk:'Deleted', saving:'Saving…',
   outboxNote:'Not sent yet. Your changes go out when you tap Save.', keepAsIs:'Keep it as it was', deleteEntry:'Delete this entry', needSignal:'No signal. Try again with a connection.'
@@ -1335,7 +1349,63 @@ function renderApprove(){
     b.onclick=()=>openApprove(it);l.appendChild(b);
   });
 }
-function renderBadge(){const n=(L().approve||[]).length,b=$('apBadge');b.textContent=n>9?'9+':n;b.style.display=n?'':'none';}
+function renderBadge(){const n=(L().approve||[]).length,b=$('apBadge');b.textContent=n>9?'9+':n;b.style.display=n?'':'none';
+  try{if(navigator.setAppBadge){if(n)navigator.setAppBadge(n);else navigator.clearAppBadge();}}catch(e){}}
+
+/* ---------- Phone alerts ---------- */
+// The sheet sends an empty "check now" signal; the service worker then asks the sheet what is waiting.
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const pushCan=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const standalone=()=>(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+let PUSH_ST='none';
+function swReady(){return Promise.race([navigator.serviceWorker.ready,sleep(4000).then(()=>null)]);}
+function saveCfg(){try{if(S.me&&'caches' in window)caches.open('pexcfg').then(c=>c.put('cfg',new Response(JSON.stringify({url:scriptUrl(),key:S.me.key}),{headers:{'Content-Type':'application/json'}}))).catch(()=>{});}catch(e){}}
+async function pushState(){
+  if(!pushCan())return IOS&&!standalone()?'home':'none';
+  if(Notification.permission==='denied')return 'blocked';
+  try{const r=await swReady();if(!r)return 'off';const s=await r.pushManager.getSubscription();return s?'on':'off';}catch(e){return 'off';}
+}
+function b64uToU8(s){s=String(s).replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;}
+async function alertsOn(){
+  if(!pushCan()){renderAlertCard();return;}
+  let perm='default';
+  try{perm=await Notification.requestPermission();}catch(e){}   // first thing in the tap, as iPhone requires
+  if(perm!=='granted'){await renderAlertCard();if(perm==='denied')toast(t('alertsBlocked'));return;}
+  if(!navigator.onLine){toast(t('needSignal'));return;}
+  busy(true,t('saving'));
+  try{
+    const j=await api('pushKey');
+    const reg=await swReady();if(!reg)throw {};
+    let sub=await reg.pushManager.getSubscription();
+    const opts={userVisibleOnly:true,applicationServerKey:b64uToU8(j.key)};
+    if(!sub){try{sub=await reg.pushManager.subscribe(opts);}catch(e){const old=await reg.pushManager.getSubscription();if(old)await old.unsubscribe();sub=await reg.pushManager.subscribe(opts);}}
+    await api('pushSub',{endpoint:sub.endpoint});
+    ls('pushAt',String(Date.now()));saveCfg();
+    busy(false);toast(t('alertsOnOk'));
+  }catch(e){busy(false);toast(e&&e.net?t('needSignal'):t('alertsFail'));}
+  renderAlertCard();
+}
+async function alertsOff(){
+  busy(true,t('saving'));
+  try{const r=await swReady();const s=r&&await r.pushManager.getSubscription();if(s)await s.unsubscribe();}catch(e){}
+  try{await api('pushOff');}catch(e){}
+  ls('pushAt',null);busy(false);toast(t('alertsOffOk'));renderAlertCard();
+}
+async function renderAlertCard(){
+  PUSH_ST=await pushState();
+  const c=$('alertCard');
+  if(PUSH_ST==='on'||PUSH_ST==='none'){c.style.display='none';return;}
+  c.style.display='';
+  $('alertMsg').textContent=t(PUSH_ST==='home'?'alertsHome':PUSH_ST==='blocked'?'alertsBlocked':'alertsNote');
+  $('btnAlerts').style.display=PUSH_ST==='off'?'':'none';
+}
+$('btnAlerts').onclick=()=>alertsOn();
+/** Keeps the sheet's copy fresh (once a week) and the service worker's sheet address current. */
+async function alertsKeepFresh(){
+  saveCfg();
+  if(await pushState()!=='on'||Date.now()-Number(ls('pushAt')||0)<7*864e5)return;
+  try{const r=await swReady();const s=r&&await r.pushManager.getSubscription();if(s){await api('pushSub',{endpoint:s.endpoint});ls('pushAt',String(Date.now()));}}catch(e){}
+}
 
 /* ---------- Bills this month ---------- */
 function renderBills(){
@@ -1445,7 +1515,7 @@ window.addEventListener('online',()=>{sendOutbox();refreshLists(true);});
    HOME
    ========================================================= */
 function goHome(){show('home');renderHome();refreshLists();}
-function openTab(id){show(id);if(id==='home')renderHome();else if(id==='approve')renderApprove();else renderBills();refreshLists();}
+function openTab(id){show(id);if(id==='home')renderHome();else if(id==='approve'){renderApprove();renderAlertCard();}else renderBills();refreshLists();}
 async function renderHome(itemsArg){
   $('meChip').textContent=S.me?S.me.user:'—';
   const Ls=L();renderBadge();
@@ -1493,6 +1563,7 @@ $('meChip').onclick=()=>{
   const acts=[
     {label:t('copy'),fn:async()=>{try{await navigator.clipboard.writeText(S.me.key);toast(t('copied'));}catch(e){}}},
     {label:t('refresh'),fn:async()=>{busy(true,t('loading'));const ok=await refreshLists(true);busy(false);toast(ok?t('refreshed'):t('serverError'));}},
+    ...(PUSH_ST==='on'?[{label:t('alertsMenuOff'),fn:alertsOff}]:PUSH_ST==='none'?[]:[{label:t('alertsMenuOn'),fn:()=>{if(PUSH_ST==='off')alertsOn();else openTab('approve');}}]),
     {label:t('switchUser'),fn:()=>{S.me=null;ls('me',null);openSetup();}},
     {label:t('cancel')}
   ];
@@ -1507,8 +1578,12 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>openTab(b.dat
    ========================================================= */
 applyText();
 obAll().then(a=>Promise.all(a.filter(x=>x.status==='editing').map(x=>{x.status='waiting';return obPut(x);}))).catch(()=>{}).then(()=>{
-  if(!S.me)openSetup();else{goHome();refreshLists(true);sendOutbox();}
+  const goAp=/[?&]go=approve/.test(location.search);
+  if(goAp)try{history.replaceState(null,'',location.pathname);}catch(e){}
+  if(!S.me)openSetup();else{if(goAp)openTab('approve');else goHome();refreshLists(true);sendOutbox();setTimeout(()=>{alertsKeepFresh();renderAlertCard();},800);}
 });
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.go==='approve'&&S.me){openTab('approve');refreshLists(true);}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.me)refreshLists();});
 setTimeout(loadCv,1500);   // get the scanner engine ready in the background
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
