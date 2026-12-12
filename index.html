@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f6f8fa">
+<meta name="theme-color" content="#fefbf3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -15,10 +15,10 @@
 <title>Expenses</title>
 <style>
 :root{
-  /* same colors as the expenses sheet: navy + teal on a light page */
-  --bg:#f6f8fa; --card:#ffffff; --ink:#1f2a33; --muted:#6b7780; --line:#dfe5ea;
-  --accent:#1f4e5f; --accent-ink:#fff; --green:#2a7f74; --green-dk:#1f4e5f; --accent-soft:#e3edf1;
-  --danger:#c62828; --ok:#2a7f74; --warn:#b4690e;
+  /* BreezePoint colors: charcoal + leaf green on cream */
+  --bg:#fefbf3; --card:#fffefa; --ink:#2b2929; --muted:#6e685b; --line:#e7e0ce;
+  --accent:#373535; --accent-ink:#fff; --green:#7e9b25; --green-dk:#5f761a; --accent-soft:#eef2dc;
+  --danger:#c62828; --ok:#5f761a; --warn:#9a5b00;
   --r:16px; --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -85,8 +85,8 @@ h3.sec{font-size:14px;text-transform:uppercase;letter-spacing:.6px;color:var(--m
 #stage{flex:1;position:relative;touch-action:none;overflow:hidden}
 #stage canvas{position:absolute;left:0;top:0}
 #overlay{position:absolute;inset:0;width:100%;height:100%}
-#overlay polygon{fill:rgba(42,127,116,.2);stroke:#4fb3a5;stroke-width:2.5}
-#overlay .h{fill:#fff;stroke:#4fb3a5;stroke-width:3}
+#overlay polygon{fill:rgba(126,155,37,.2);stroke:#a3c63c;stroke-width:2.5}
+#overlay .h{fill:#fff;stroke:#a3c63c;stroke-width:3}
 #overlay .hit{fill:transparent}
 #loupe{position:absolute;width:120px;height:120px;border-radius:50%;border:3px solid #fff;box-shadow:0 4px 16px rgba(0,0,0,.5);overflow:hidden;display:none;pointer-events:none}
 #loupe canvas{position:static}
@@ -115,7 +115,7 @@ h3.sec{font-size:14px;text-transform:uppercase;letter-spacing:.6px;color:var(--m
 .fld input,.fld select{font:inherit;font-size:17px;padding:12px;border-radius:12px;border:1.5px solid var(--line);background:#fff;width:100%;color:var(--ink);min-height:50px;-webkit-appearance:none;appearance:none}
 .fld select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 18px) 21px,calc(100% - 12px) 21px;background-size:6px 6px;background-repeat:no-repeat;padding-right:32px}
 .fld input:focus,.fld select:focus{outline:none;border-color:var(--green)}
-.fld .filled{background-color:#eaf4f2}
+.fld .filled{background-color:#f5f8e8}
 .fld.bad input,.fld.bad select,.fld.bad .chips{border-color:var(--danger)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .amt{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:12px;background:#fff;min-height:50px;padding-left:12px}
@@ -180,7 +180,7 @@ input[type=file]{display:none}
 .tbadge{position:absolute;top:2px;left:calc(50% + 6px);background:var(--warn);color:#fff;font-size:11px;font-weight:800;border-radius:999px;min-width:18px;height:18px;line-height:18px;padding:0 5px;display:none}
 .banner{width:100%;margin-top:14px;padding:14px 16px;border-radius:14px;background:#fbefdf;border:1.5px solid #ecc896;color:#7a4a08;font-weight:700;font-size:16px;text-align:left}
 .item.warnrow{border-color:#ecc896;background:#fffaf2}
-.item.okrow .ic{background:#e2f1ee;color:var(--green);font-weight:800}
+.item.okrow .ic{background:#eef2dc;color:var(--green-dk);font-weight:800}
 .top h1{color:var(--accent)}
 .item.bill .meta{white-space:normal}
 </style>
@@ -353,7 +353,7 @@ input[type=file]{display:none}
    ========================================================= */
 // The sheet's web app link (Apps Script → Deploy → Manage deployments). If it can't be reached, the app asks for it once.
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwMiggGFLfCBKVjLHZVzkJ8Ur_og5iUbzBEj6nOMbbExNSkFbuR2x-bFPUTATSjt6ddGQ/exec';
-const APP_VERSION = '1.0';
+const APP_VERSION = '1.1';
 const USERS = ['Pavlo', 'Oksana'];           // must match APP_USERS in the sheet script
 const MAX_SRC = 2800;                        // longest side of a stored photo (px)
 const MAX_OUT = 2200;                        // longest side of a finished page (px), about 200 dpi on Letter
@@ -364,7 +364,7 @@ const P = 'pex_';                            // storage prefix (BP Money lives o
    ALL TEXT (one place, so another language can be added later)
    ========================================================= */
 const STR = {en:{
-  appName:'Expenses', setupNote:'One time only on this phone. Pick who you are and type the phone code from the expenses sheet (menu 💰 Expenses → 📱 Phone app).',
+  appName:'Expenses', setupNote:'One time only on this phone. Pick who you are and type the phone code from the expenses sheet (menu ⚙️ Setup → 📱 Phone app).',
   whoUses:'Who uses this phone?', phoneCode:'Phone code', connLink:'Connection link (shown in the same menu)', connect:'Connect',
   needWho:'Pick who you are.', needCode:'Type the phone code.', needUrl:'Paste the connection link.', wrongCode:'That phone code is not right.',
   locked:'Too many wrong tries. Try again in an hour.', unknownUser:'That name is not set up in the sheet.', noLink:'Could not reach the sheet. Paste the connection link below and try again.',
