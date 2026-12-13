@@ -103,6 +103,7 @@ h3.sec{font-size:14px;text-transform:uppercase;letter-spacing:.6px;color:var(--m
 .thumb .n{position:absolute;left:8px;top:8px;background:rgba(43,41,41,.78);color:#fff;font-size:13px;font-weight:700;border-radius:8px;padding:2px 8px}
 .thumb .spin{width:28px;height:28px}
 /* entry */
+.c99{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}.c99 .hd{font-weight:800;font-size:16px}.c99 .nums{display:flex;flex-wrap:wrap;column-gap:14px;row-gap:2px;margin:6px 0;font-size:14px}.c99 .nums span{white-space:nowrap}.c99 .say{font-size:15px;margin:6px 0 10px}.c99 .acts{display:flex;gap:8px}.c99 .acts .btn{flex:1}.c99 .res{font-weight:700;color:var(--muted)}
 .rcard{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
 .rthumb{width:46px;height:60px;border-radius:6px;border:1px solid var(--line);background:#fff;flex:none;display:grid;place-items:center;overflow:hidden;font-size:11px;font-weight:800;color:var(--danger)}
 .rthumb img{width:100%;height:100%;object-fit:cover}
@@ -188,7 +189,7 @@ input[type=file]{display:none}
 .item.bill .meta{white-space:normal}
 .homeacts{padding-bottom:10px;border-top:1px solid var(--line)}
 .homeacts .row{display:flex;gap:10px}
-.homeacts .row .btn{flex:1}
+.homeacts .row .btn{flex:1;min-width:0;flex-direction:column;gap:3px;padding:8px 4px;font-size:14px;line-height:1.15;white-space:normal;text-align:center}
 </style>
 <body>
 
@@ -232,6 +233,9 @@ input[type=file]{display:none}
       <button id="btnPick" class="btn secondary">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M14 3v5h5"/></svg>
         <span data-t="pickFile"></span></button>
+      <button id="btnType" class="btn secondary">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/></svg>
+        <span data-t="typeIn"></span></button>
     </div>
     <button id="btnScan" class="btn primary big" style="width:100%">
       <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M4 12h16"/></svg>
@@ -313,11 +317,18 @@ input[type=file]{display:none}
   </div>
 </section>
 
+<!-- 1099 CHECK -->
+<section id="t99" class="screen">
+  <div class="top"><button class="iconbtn" id="t99Close" aria-label="close">✕</button><h2 data-t="t99Title"></h2><span style="width:44px"></span></div>
+  <div class="body"><p class="small muted" id="t99Note"></p><div id="t99List"></div></div>
+  <div class="bottom"><button class="btn primary big" id="t99Done" style="width:100%" data-t="done"></button></div>
+</section>
+
 <!-- ENTRY -->
 <section id="entry" class="screen">
   <div class="top"><button class="iconbtn" id="entClose" aria-label="close">✕</button><h2 id="entTitle"></h2><span style="width:44px"></span></div>
   <div class="body" id="entBody">
-    <div class="rcard">
+    <div class="rcard" id="rCard">
       <div class="rthumb" id="rThumb"></div>
       <div class="rinfo"><div class="nm" id="rName"></div><div class="meta" id="rMeta"></div></div>
       <button class="act" id="rView" data-t="view"></button>
@@ -366,7 +377,7 @@ input[type=file]{display:none}
    ========================================================= */
 // The sheet's web app link (Apps Script → Deploy → Manage deployments). If it can't be reached, the app asks for it once.
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwMiggGFLfCBKVjLHZVzkJ8Ur_og5iUbzBEj6nOMbbExNSkFbuR2x-bFPUTATSjt6ddGQ/exec';
-const APP_VERSION = '1.5';
+const APP_VERSION = '1.6';
 const USERS = ['Pavlo', 'Oksana'];           // must match APP_USERS in the sheet script
 const MAX_SRC = 2800;                        // longest side of a stored photo (px)
 const MAX_OUT = 2200;                        // longest side of a finished page (px), about 200 dpi on Letter
@@ -403,7 +414,10 @@ const STR = {en:{
   rPdf:'PDF', rScan:n=>'Scan · '+n, rSheet:'Receipt in Drive',
   reading:'Reading the receipt…', readOk:'Filled in from the receipt. Check it and tap Save.', readLimited:"Today's free reading is used up. Please fill it in (it works again tomorrow).",
   readNoKey:'Receipt reading is not set up yet. Please fill it in.', readFailed:"Couldn't read this one. Please fill it in.",
-  readOffline:'No signal. Fill it in and tap Save; it sends when you are back online.', notBill:'This may not be a bill or receipt.',
+  readOffline:'No signal. Fill it in and tap Save; it sends when you are back online.', notBill:'This may not be a bill or receipt.', typeIn:'Type in',
+  linesSent:n=>n+' income lines sent to To approve. Check each one and tap Add.', notIncome:"Couldn't find income in this document. Please fill it in.",
+  t99Title:'1099 check', t99Note:y=>'Each payer on the 1099 compared with what is in the sheet for '+y+'. The 1099 is saved in Drive → 1099s → '+y+'.',
+  t99On:'On the 1099', t99Sheet:'In the sheet', addAmt:a=>'Add '+a, skip:'Skip', added:'✓ Added to income', skipped:'Skipped', done:'Done', comparing:'Comparing the 1099 with the sheet…',
   kExpense:'Expense', kIncome:'Income',
   lAmount:'Amount', lDate:'Date', lVendor:'Store / company', lDesc:'What for', lCategory:'Category', lProp:'Property', lCar:'Car', none:'None', pickOne:'Choose…',
   save:'Save', add:'Add', dismiss:'Not needed — remove it', needReceipt:'Add the receipt first.', needAmount:'Type the amount.', needCategory:'Pick the category.',
@@ -1058,7 +1072,7 @@ async function startRead(force){
   my.read={state:'reading'};renderStatus();
   try{
     const R=my.receipt;
-    const j=await api('read',{data:await blobToB64(R.pdf),mime:'application/pdf',name:R.name},90000);
+    const j=await api('read',{data:await blobToB64(R.pdf),mime:'application/pdf',name:R.name,kind:my.kind},90000);
     if(entry!==my)return;
     R.fileId=j.fileId;R.fileGen=R.gen;
     applyRead(j.read);
@@ -1069,8 +1083,12 @@ async function startRead(force){
 }
 function applyRead(read){
   const e=entry;if(!e)return;
+  if(read&&read.status==='lines'){entry=null;wipeDoc();openTab('approve');sheet(t('linesSent',read.n),'',[{label:'OK',kind:'primary'}],true);refreshLists(true);return;}
+  if(read&&read.status==='1099'){entry=null;wipeDoc();show1099(read);return;}
+  if(read&&read.status==='notincome'){e.read={state:'failed'};e.note=t('notIncome');renderEntry();return;}
   if(!read||read.status!=='ok'){e.read={state:read&&read.status==='limited'?'limited':read&&read.status==='no_key'?'no_key':'failed'};renderEntry();return;}
   const f=read.fields||{};
+  if(f.kind==='Income'&&e.kind!=='Income'&&!e.touched.kind){e.kind='Income';e.f.category='';e.f.vehicle='';}
   const set=(k,v)=>{if(v===''||v==null||e.touched[k])return;e.f[k]=v;e.filled[k]=true;};
   set('date',f.date);
   if(f.amount!=null)set('amount',String(f.amount));
@@ -1126,6 +1144,7 @@ function renderStatus(){
 function renderEntry(){
   const e=entry;if(!e)return;
   const Ls=L(),k=e.kind,R=e.receipt||{},isAp=e.mode==='approve',isEd=e.mode==='edit';
+  $('rCard').style.display=e.receipt?'':'none';
   const th=$('rThumb');
   if(R.kind==='scan'&&R.thumb)th.innerHTML=`<img src="${R.thumb}" alt="">`;else th.textContent=t('rPdf');
   $('rName').textContent=R.kind==='sheet'?(e.f.vendor||R.name||t('rSheet')):R.kind==='scan'?t('rScan',t('pages',R.pages||1)):(R.name||'Receipt.pdf');
@@ -1169,7 +1188,8 @@ $('fVendor').addEventListener('input',e=>{entry.f.vendor=e.target.value;entry.to
 $('fDesc').addEventListener('input',e=>{entry.f.description=e.target.value;entry.touched.description=true;});
 $('fCategory').addEventListener('change',e=>touch('category',e.target.value));
 document.querySelectorAll('#kindSeg button').forEach(b=>b.onclick=()=>{
-  if(!entry)return;entry.kind=b.dataset.k;entry.touched.kind=true;entry.f.category='';entry.f.vehicle='';entry.bad={};renderEntry();
+  if(!entry||entry.kind===b.dataset.k)return;entry.kind=b.dataset.k;entry.touched.kind=true;entry.f.category='';entry.f.vehicle='';entry.bad={};entry.note='';renderEntry();
+  const R=entry.receipt;if(R&&R.pdf&&!entry.mode&&entry.read.state!=='reading'){entry.read={state:'idle'};startRead(true);} // read it again as income / as a bill
 });
 $('rView').onclick=viewReceipt;
 $('rChange').onclick=()=>{
@@ -1244,15 +1264,15 @@ function findDuplicate(amt,date,skipId){
 /* ---------- save ---------- */
 $('btnSaveEntry').onclick=()=>saveEntry(false);
 function buildPayload(e,amt){
-  const f=e.f,R=e.receipt;
+  const f=e.f,R=e.receipt||{};
   return {cid:e.cid,kind:e.kind,date:f.date||todayStr(),amount:amt,vendor:String(f.vendor||'').trim(),description:String(f.description||'').trim(),
     category:f.category,property:f.property||'',vehicle:e.kind==='Expense'?f.vehicle||'':'',fileId:R.fileId||null,name:R.name||'Receipt.pdf'};
 }
 async function saveEntry(force){
   const e=entry;if(!e)return;
-  const f=e.f,amt=parseMoney(f.amount),R=e.receipt;
+  const f=e.f,amt=parseMoney(f.amount),R0=e.receipt,R=R0||{};
   e.bad={};let msg='';
-  if(!R||(!R.pdf&&!R.fileId&&R.kind!=='sheet'))msg=t('needReceipt');
+  if((!R0||(!R.pdf&&!R.fileId&&R.kind!=='sheet'))&&e.kind!=='Income')msg=t('needReceipt'); // income can be typed in with no document
   else if(!amt){e.bad.wAmount=1;msg=t('needAmount');}
   else if(!f.category){e.bad.wCategory=1;msg=t('needCategory');}
   if(msg){renderEntry();toast(msg);return;}
@@ -1310,7 +1330,7 @@ async function deleteSaved(cid){
 /* ---------- To approve ---------- */
 function openApprove(it){
   changing=false;wipeDoc();newEntry('approve');
-  const e=entry;e.mode='approve';e.apId=it.id;
+  const e=entry;e.mode='approve';e.apId=it.id;e.kind=it.kind||'Expense';
   Object.assign(e.f,{date:it.d||todayStr(),amount:it.amount==null?'':String(it.amount),vendor:it.vendor,description:it.desc,category:it.cat||'',property:it.prop||'',vehicle:it.veh||''});
   ['date','amount','vendor','description','category'].forEach(k=>{if(e.f[k])e.filled[k]=true;});
   e.receipt={kind:'sheet',name:it.vendor,from:[it.by,String(it.email||'').split(' — ')[0]].filter(Boolean).join(' · '),has:true,pdf:null};
@@ -1343,11 +1363,11 @@ function renderApprove(){
   items.forEach(it=>{
     const b=document.createElement('button');b.className='item'+(/^✋|^❓|^⚠/.test(it.status)?' warnrow':'');
     b.innerHTML='<div class="ic"></div><div class="tx"><div class="nm"></div><div class="meta"></div></div><div class="val"></div>';
-    b.querySelector('.ic').textContent=/^⏳/.test(it.status)?'⏳':/^✋/.test(it.status)?'✋':/^⚠/.test(it.status)?'⚠️':/^❓/.test(it.status)?'❓':'✉️';
+    b.querySelector('.ic').textContent=/^🧾/.test(it.status)?'🧾':it.kind==='Income'?'💵':/^⏳/.test(it.status)?'⏳':/^✋/.test(it.status)?'✋':/^⚠/.test(it.status)?'⚠️':/^❓/.test(it.status)?'❓':'✉️';
     b.querySelector('.nm').textContent=it.vendor||String(it.email||'').split(' — ')[0]||'—';
     b.querySelector('.meta').textContent=/^⏳.*\bAM\b/.test(it.status)?[fmtDay(it.d),t('apLater'),it.by].filter(Boolean).join(' · '):[fmtDay(it.d),it.cat,it.by].filter(Boolean).join(' · ');
     b.querySelector('.val').textContent=fmt$(it.amount);
-    b.onclick=()=>openApprove(it);l.appendChild(b);
+    b.onclick=()=>/^🧾/.test(it.status)?open1099Row(it):openApprove(it);l.appendChild(b);
   });
 }
 function renderBadge(){const n=(L().approve||[]).length,b=$('apBadge');b.textContent=n>9?'9+':n;b.style.display=n?'':'none';
@@ -1492,7 +1512,8 @@ async function sendOutbox(){
       let res=null,err=null;
       try{
         const body=Object.assign({},it.payload);
-        if(!body.fileId){if(!it.pdf)throw {code:'no_receipt'};body.data=await blobToB64(it.pdf);body.mime='application/pdf';}
+        if(!body.fileId&&it.pdf){body.data=await blobToB64(it.pdf);body.mime='application/pdf';}
+        else if(!body.fileId&&body.kind!=='Income')throw {code:'no_receipt'};
         res=await api('save',body,150000);
       }catch(e){err=e;}
       if(!res&&err&&err.code==='file_missing'&&it.pdf){
@@ -1561,6 +1582,45 @@ async function renderHome(itemsArg){
 }
 $('btnScan').onclick=startScan;
 $('btnPaste').onclick=()=>{changing=false;pasteReceipt();};
+$('btnType').onclick=()=>{changing=false;wipeDoc();newEntry('typed');entry.kind='Income';openEntry();}; // income with no document
+/* ---------- 1099 check: each payer on the 1099 against the sheet ---------- */
+let t99=null;
+function show1099(r){
+  t99=r;show('t99');$('t99Note').textContent=t('t99Note',r.year);
+  const box=$('t99List');box.innerHTML='';
+  (r.cards||[]).forEach(c=>{
+    const d=document.createElement('div');d.className='c99';
+    d.innerHTML='<div class="hd"></div><div class="nums"><span class="a"></span><span class="b"></span></div><div class="say"></div><div class="acts"></div>';
+    d.querySelector('.hd').textContent=c.payer+' · '+c.form;
+    d.querySelector('.a').textContent=t('t99On')+': '+fmt$(c.amount);
+    d.querySelector('.b').textContent=t('t99Sheet')+': '+fmt$(c.sheet);
+    d.querySelector('.say').textContent=c.say;
+    const acts=d.querySelector('.acts');
+    if(c.add>0){
+      const add=document.createElement('button');add.className='btn primary';add.textContent=t('addAmt',fmt$(c.add));
+      const skip=document.createElement('button');skip.className='btn secondary';skip.textContent=t('skip');
+      const done=txt=>{acts.innerHTML='<span class="res"></span>';acts.firstChild.textContent=txt;};
+      add.onclick=async()=>{
+        if(!navigator.onLine){toast(t('needSignal'));return;}
+        busy(true,t('saving'));
+        try{await api('add1099',{fileId:r.fileId,i:c.i,year:c.year,payer:c.payer,form:c.form,amount:c.add,category:c.category});busy(false);done(t('added'));}
+        catch(err){busy(false);toast(err&&err.net?t('needSignal'):t('serverError'));}
+      };
+      skip.onclick=()=>done(t('skipped'));
+      acts.append(add,skip);
+    }
+    box.appendChild(d);
+  });
+}
+$('t99Close').onclick=$('t99Done').onclick=()=>{t99=null;openTab('home');refreshLists(true);};
+async function open1099Row(it){
+  if(!navigator.onLine){toast(t('needSignal'));return;}
+  busy(true,t('comparing'));
+  try{const r=await api('r1099',{id:it.id},120000);busy(false);
+    if(r&&r.status==='1099'){S.lists.approve=(S.lists.approve||[]).filter(x=>x.id!==it.id);show1099(r);}
+    else openApprove(it);}
+  catch(err){busy(false);toast(err&&err.net?t('needSignal'):t('serverError'));}
+}
 $('btnPick').onclick=()=>{changing=false;pickFile();};
 $('apBanner').onclick=()=>openTab('approve');
 $('meChip').onclick=()=>{
