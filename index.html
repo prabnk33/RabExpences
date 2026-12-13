@@ -377,7 +377,7 @@ input[type=file]{display:none}
    ========================================================= */
 // The sheet's web app link (Apps Script → Deploy → Manage deployments). If it can't be reached, the app asks for it once.
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwMiggGFLfCBKVjLHZVzkJ8Ur_og5iUbzBEj6nOMbbExNSkFbuR2x-bFPUTATSjt6ddGQ/exec';
-const APP_VERSION = '1.6';
+const APP_VERSION = '1.7';
 const USERS = ['Pavlo', 'Oksana'];           // must match APP_USERS in the sheet script
 const MAX_SRC = 2800;                        // longest side of a stored photo (px)
 const MAX_OUT = 2200;                        // longest side of a finished page (px), about 200 dpi on Letter
@@ -391,7 +391,7 @@ const STR = {en:{
   appName:'Expenses', setupNote:'One time only on this phone. Pick who you are and type the phone code from the expenses sheet (menu ⚙️ Setup → 📱 Phone app).',
   whoUses:'Who uses this phone?', phoneCode:'Phone code', connLink:'Connection link (shown in the same menu)', connect:'Connect',
   needWho:'Pick who you are.', needCode:'Type the phone code.', needUrl:'Paste the connection link.', wrongCode:'That phone code is not right.',
-  locked:'Too many wrong tries. Try again in an hour.', unknownUser:'That name is not set up in the sheet.', noLink:'Could not reach the sheet. Paste the connection link below and try again.',
+  locked:'Too many wrong tries. Try again in an hour.', pairClosed:'The phone code works for 15 minutes. In the sheet open ⚙️ Setup → 📱 Phone app, then type the code here.', unknownUser:'That name is not set up in the sheet.', noLink:'Could not reach the sheet. Paste the connection link below and try again.',
   scan:'Scan receipt', paste:'Paste screenshot', pickFile:'PDF or photo', waiting:'Waiting to send', recent:'Recent entries',
   noRecent:'Nothing yet. Scan your first receipt.', sending:'Sending…', notSent:'Not sent yet', fix:'Fix',
   tabReceipts:'Receipts', tabApprove:'To approve', tabBills:'Bills',
@@ -554,7 +554,7 @@ $('btnPair').onclick=async()=>{
   }catch(e){
     busy(false);
     if(e&&e.net){$('urlWrap').style.display='flex';return err(t('noLink'));}
-    err(e&&e.code==='wrong_code'?t('wrongCode'):e&&e.code==='locked'?t('locked'):e&&e.code==='unknown_user'?t('unknownUser'):t('serverError'));
+    err(e&&e.code==='wrong_code'?t('wrongCode'):e&&e.code==='locked'?t('locked'):e&&e.code==='pair_closed'?t('pairClosed'):e&&e.code==='unknown_user'?t('unknownUser'):t('serverError'));
   }
 };
 
