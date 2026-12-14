@@ -377,7 +377,7 @@ input[type=file]{display:none}
    ========================================================= */
 // The sheet's web app link (Apps Script → Deploy → Manage deployments). If it can't be reached, the app asks for it once.
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwMiggGFLfCBKVjLHZVzkJ8Ur_og5iUbzBEj6nOMbbExNSkFbuR2x-bFPUTATSjt6ddGQ/exec';
-const APP_VERSION = '1.7';
+const APP_VERSION = '1.8';
 const USERS = ['Pavlo', 'Oksana'];           // must match APP_USERS in the sheet script
 const MAX_SRC = 2800;                        // longest side of a stored photo (px)
 const MAX_OUT = 2200;                        // longest side of a finished page (px), about 200 dpi on Letter
@@ -391,7 +391,7 @@ const STR = {en:{
   appName:'Expenses', setupNote:'One time only on this phone. Pick who you are and type the phone code from the expenses sheet (menu ⚙️ Setup → 📱 Phone app).',
   whoUses:'Who uses this phone?', phoneCode:'Phone code', connLink:'Connection link (shown in the same menu)', connect:'Connect',
   needWho:'Pick who you are.', needCode:'Type the phone code.', needUrl:'Paste the connection link.', wrongCode:'That phone code is not right.',
-  locked:'Too many wrong tries. Try again in an hour.', pairClosed:'The phone code works for 15 minutes. In the sheet open ⚙️ Setup → 📱 Phone app, then type the code here.', unknownUser:'That name is not set up in the sheet.', noLink:'Could not reach the sheet. Paste the connection link below and try again.',
+  locked:'Too many wrong tries. Try again in an hour.', dateFixed:y=>'The receipt was read with an older year; changed to '+y+'. Check the date.', checkYear:y=>'The date says '+y+'. Is that right?', pairClosed:'The phone code works for 15 minutes. In the sheet open ⚙️ Setup → 📱 Phone app, then type the code here.', unknownUser:'That name is not set up in the sheet.', noLink:'Could not reach the sheet. Paste the connection link below and try again.',
   scan:'Scan receipt', paste:'Paste screenshot', pickFile:'PDF or photo', waiting:'Waiting to send', recent:'Recent entries',
   noRecent:'Nothing yet. Scan your first receipt.', sending:'Sending…', notSent:'Not sent yet', fix:'Fix',
   tabReceipts:'Receipts', tabApprove:'To approve', tabBills:'Bills',
@@ -1095,6 +1095,9 @@ function applyRead(read){
   ['vendor','category','property','vehicle'].forEach(k=>set(k,f[k]));
   set('description',f.description);
   e.read={state:'ok',notBill:f.isBill===false};
+  const yr=+String(e.f.date||'').slice(0,4),now=new Date().getFullYear();
+  if(f.dateFixed&&!e.touched.date)e.note=t('dateFixed',now);
+  else if(yr&&yr<now-1)e.note=t('checkYear',yr); // an old year: easy to miss, easy to check
   renderEntry();
 }
 
@@ -1183,7 +1186,7 @@ function myCar(cat){
 }
 $('fAmount').addEventListener('input',e=>{entry.f.amount=e.target.value;entry.touched.amount=true;entry.bad={};renderEntry();});
 $('fSign').onclick=()=>{const v=String(entry.f.amount||'').trim();touch('amount',v.startsWith('-')?v.slice(1):(v?'-'+v:'-'));};
-$('fDate').addEventListener('change',e=>touch('date',e.target.value));
+$('fDate').addEventListener('change',e=>{touch('date',e.target.value);if(entry&&/year/i.test(entry.note||'')){entry.note='';$('entNote').textContent='';}});
 $('fVendor').addEventListener('input',e=>{entry.f.vendor=e.target.value;entry.touched.vendor=true;});
 $('fDesc').addEventListener('input',e=>{entry.f.description=e.target.value;entry.touched.description=true;});
 $('fCategory').addEventListener('change',e=>touch('category',e.target.value));
