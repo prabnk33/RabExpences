@@ -377,7 +377,7 @@ input[type=file]{display:none}
    ========================================================= */
 // The sheet's web app link (Apps Script → Deploy → Manage deployments). If it can't be reached, the app asks for it once.
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwMiggGFLfCBKVjLHZVzkJ8Ur_og5iUbzBEj6nOMbbExNSkFbuR2x-bFPUTATSjt6ddGQ/exec';
-const APP_VERSION = '1.8';
+const APP_VERSION = '1.9';
 const USERS = ['Pavlo', 'Oksana'];           // must match APP_USERS in the sheet script
 const MAX_SRC = 2800;                        // longest side of a stored photo (px)
 const MAX_OUT = 2200;                        // longest side of a finished page (px), about 200 dpi on Letter
@@ -516,7 +516,7 @@ async function refreshLists(force){
   if(!force&&Date.now()-S.listsAt<30000)return;
   S.listsAt=Date.now();
   try{
-    const j=await api('lists');S.lists=j;S.listsAt=Date.now();ls('lists',JSON.stringify(j));
+    const j=await api('lists');j.approve=(j.approve||[]).filter(x=>!bgQ.some(q=>q.item.id===x.id));S.lists=j;S.listsAt=Date.now();ls('lists',JSON.stringify(j));
     renderBadge();
     if(cur==='home')renderHome();
     if(cur==='approve')renderApprove();
@@ -1342,23 +1342,44 @@ function openApprove(it){
   e.warn=dup||(/^✋/.test(it.status)?it.status.replace(/^✋\s*/,''):/^⏳.*\bAM\b/.test(it.status)?it.status.replace(/^⏳\s*/,''):/^❓/.test(it.status)?t('notBill'):'');
   openEntry();
 }
-async function approveBill(e,amt){
-  if(!navigator.onLine){toast(t('needSignal'));return;}
-  busy(true,t('saving'));
-  try{
-    const f=e.f;
-    await api('approve',{id:e.apId,f:{date:f.date,amount:amt,vendor:f.vendor,description:f.description,category:f.category,property:f.property||'',vehicle:f.vehicle||''}},90000);
-    busy(false);entry=null;
-    S.lists.approve=(S.lists.approve||[]).filter(x=>x.id!==e.apId);
-    addSent({date:f.date,amount:amt,vendor:f.vendor,desc:f.description,cat:f.category,at:Date.now()});
-    openTab('approve');toast(t('addedOk'));refreshLists(true);
-  }catch(err){busy(false);sheet(t('cantSave')||'',(err&&err.net)?t('needSignal'):STR.en.errFix[err&&err.code]||t('serverError'),[{label:'OK',kind:'primary'}],true);if(err&&err.code==='gone'){entry=null;openTab('approve');refreshLists(true);}}
+/* Add / Remove on To approve don't make you wait: the item leaves the list at once and the sheet is updated in the background.
+   If the sheet says no (a missing field…), the item comes back with the message. */
+const bgQ=[];let bgBusy=false;
+function bgSend(action,payload,item,okMsg,onOk){
+  bgQ.push({action,payload,item,okMsg,onOk,tries:0});
+  S.lists.approve=(S.lists.approve||[]).filter(x=>x.id!==item.id);ls('lists',JSON.stringify(S.lists));
+  renderBadge();if(cur==='approve')renderApprove();
+  runBg();
 }
-async function dismissBill(id){
+async function runBg(){
+  if(bgBusy)return;bgBusy=true;
+  while(bgQ.length){
+    const j=bgQ[0];
+    try{await api(j.action,j.payload,120000);bgQ.shift();if(j.onOk)j.onOk();if(j.okMsg)toast(j.okMsg);}
+    catch(err){
+      if(err&&err.net&&++j.tries<4){await sleep(15000);continue;} // no signal for a moment: try again
+      bgQ.shift();
+      if(err&&err.code==='gone')continue; // already done on the sheet
+      S.lists.approve=[j.item].concat((S.lists.approve||[]).filter(x=>x.id!==j.item.id));ls('lists',JSON.stringify(S.lists));
+      renderBadge();if(cur==='approve')renderApprove();
+      sheet(t('cantSave')||'',(j.item.vendor?j.item.vendor+': ':'')+((err&&err.net)?t('needSignal'):STR.en.errFix[err&&err.code]||t('serverError')),[{label:'OK',kind:'primary'}],true);
+    }
+  }
+  bgBusy=false;refreshLists(true);
+}
+function approveBill(e,amt){
   if(!navigator.onLine){toast(t('needSignal'));return;}
-  busy(true,t('saving'));
-  try{await api('dismiss',{id});}catch(err){if(!(err&&err.code==='gone')){busy(false);toast(err&&err.net?t('needSignal'):t('serverError'));return;}}
-  busy(false);entry=null;S.lists.approve=(S.lists.approve||[]).filter(x=>x.id!==id);openTab('approve');toast(t('removedOk'));refreshLists(true);
+  const f=e.f,it=(S.lists.approve||[]).find(x=>x.id===e.apId)||{id:e.apId};
+  const back=Object.assign({},it,{d:f.date,amount:amt,vendor:f.vendor,desc:f.description,cat:f.category,prop:f.property||'',veh:f.vehicle||''}); // comes back as you edited it if the sheet says no
+  entry=null;openTab('approve');
+  bgSend('approve',{id:e.apId,f:{date:f.date,amount:amt,vendor:f.vendor,description:f.description,category:f.category,property:f.property||'',vehicle:f.vehicle||''}},back,t('addedOk'),
+    ()=>addSent({date:f.date,amount:amt,vendor:f.vendor,desc:f.description,cat:f.category,at:Date.now()}));
+}
+function dismissBill(id){
+  if(!navigator.onLine){toast(t('needSignal'));return;}
+  const it=(S.lists.approve||[]).find(x=>x.id===id)||{id};
+  entry=null;openTab('approve');
+  bgSend('dismiss',{id},it,t('removedOk'));
 }
 function renderApprove(){
   const l=$('apList'),items=L().approve||[];l.innerHTML='';
